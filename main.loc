@@ -228,7 +228,7 @@ on f g x y = f (g x) (g y)
 
 not :: Bool -> Bool
 
---' Optionals
+-- Optionals
 --------------
 
 --' The value inside an optional
