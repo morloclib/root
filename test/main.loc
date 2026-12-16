@@ -377,6 +377,24 @@ testTotalInto =
     -- Real <-> F64 (identity representation in every backend)
   . testEqual "into Real -> F64" (into (3.14 :: Real) :: F64) 3.14
   . testEqual "into F64 -> Real" (into (3.14 :: F64) :: Real) 3.14
+    -- Bool to integer: False is 0, True is 1
+  . testEqual "into Bool -> U8 true"   (into True  :: U8)  1
+  . testEqual "into Bool -> U8 false"  (into False :: U8)  0
+  . testEqual "into Bool -> U16"       (into True  :: U16) 1
+  . testEqual "into Bool -> U32"       (into True  :: U32) 1
+  . testEqual "into Bool -> U64"       (into True  :: U64) 1
+  . testEqual "into Bool -> I8"        (into True  :: I8)  1
+  . testEqual "into Bool -> I16"       (into True  :: I16) 1
+  . testEqual "into Bool -> I32"       (into True  :: I32) 1
+  . testEqual "into Bool -> I64 true"  (into True  :: I64) 1
+  . testEqual "into Bool -> I64 false" (into False :: I64) 0
+  . testEqual "into Bool -> Int true"  (into True  :: Int) 1
+  . testEqual "into Bool -> Int false" (into False :: Int) 0
+  . testEqual "i + into True"  ((41 :: Int) + into True)  42
+  . testEqual "i + into False" ((41 :: Int) + into False) 41
+  . testEqual "i64 + into True"  ((41 :: I64) + into True)  42
+  . testEqual "i64 + into False" ((41 :: I64) + into False) 41
+  . testEqual "count of trues" (sum (map (\b -> into b :: Int) [True, False, True])) 2
     -- Reflexive blanket
   . testEqual "into I32 -> I32 (blanket)" (into (42 :: I32) :: I32) 42
     -- Composition with other operations
