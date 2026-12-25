@@ -3,8 +3,8 @@ module root (*)
 import internal
 
 infixl 1 (|>)
-infixr 6 (<>)
 infixr 5 (++)
+infixr 6 (<>)
 infixl 6 (+)
 infixl 6 (-)
 infixl 7 (*)
@@ -131,6 +131,14 @@ class Stack f where
 class Queue f where
   snoc :: f a -> a -> f a
   unsnoc :: f a -> (f a, a)
+
+infixr 5 (<:)
+(<:) :: Queue f => f a -> a -> f a
+(<:) xs x = snoc xs x
+
+infixr 5 (:>)
+(:>) :: Stack f => a -> f a -> f a
+(:>) x xs = cons x xs
 
 instance Semigroup (List a)
 instance Monoid (List a)
