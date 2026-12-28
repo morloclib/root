@@ -40,7 +40,7 @@ class Integral a where
   (//) :: a -> a -> a
   (%) :: a -> a -> a
 
-  -- This is defined for integers ONLY when the power is positive
+  -- An integer raised to a negative power is an error.
   (**) :: a -> a -> a
 
 instance Integral Real

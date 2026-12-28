@@ -268,6 +268,12 @@ testBounded64 full64
     . testEqual "mulSat I64 under" (mulSat (-3037000500 :: I64) 3037000500) (-0x7FFFFFFFFFFFFFFF - 1)
     . testEqual "mulSat U64" (mulSat (0x100000000 :: U64) 0x100000000) 0xFFFFFFFFFFFFFFFF
     . testEqual "negSat I64 min" (negSat (vmin :: I64)) 0x7FFFFFFFFFFFFFFF
+    . testEqual "3 ** 39 I64" ((3 :: I64) ** 39) 4052555153018976267
+    . testEqual "0 ** 2^32 I64" ((0 :: I64) ** 4294967296) 0
+    . testEqual "-1 ** 2^32+1 I64" ((-1 :: I64) ** 4294967297) (-1)
+    . testEqual ".[max] U64" (match (@try (.[(18446744073709551615 :: U64)] [1,2,3])) | (Ok v) = v | (Err _) = (-1 :: I64)) (-1 :: I64)
+    . testEqual ".[0:max] U64" (.[0:(18446744073709551615 :: U64)] [1,2,3]) [1,2,3]
+    . testEqual ".[max:] U64" (.[(18446744073709551615 :: U64):] [1,2,3]) ([] :: [Int])
     )
   : id
 
@@ -333,6 +339,12 @@ testNumeric =
   . testEqual "2.0 ** 3.0" (2.0 ** 3.0) 8.0
   . testEqual "9.0 ** 0.5" (9.0 ** 0.5) 3.0
   . testEqual "2.0 ** 0.0" (2.0 ** 0.0) 1.0
+  . testEqual "2.0 ** -1.0" (2.0 ** -1.0) 0.5
+  . testEqual "3 ** 4" ((3 :: Int) ** 4) 81
+  . testEqual "-3 ** 3" ((-3 :: Int) ** 3) (-27)
+  . testEqual "7 ** 0" ((7 :: Int) ** 0) 1
+  . testEqual "2 ** -1 I32" (match (@try ((2 :: I32) ** -1)) | (Ok v) = v | (Err _) = (-9 :: I32)) (-9 :: I32)
+  . testEqual "1 ** -1 I64" (match (@try ((1 :: I64) ** -1)) | (Ok v) = v | (Err _) = (-9 :: I64)) (-9 :: I64)
   . testEqual "ln 1.0" (ln 1.0) 0.0
   -- x * inv x == 1
   . testEqual "mul inv" (4.0 * inv 4.0) 1.0
@@ -592,6 +604,17 @@ testIndexed =
   . testTrue ".[0:3] full" ((.[0:3] [10,20,30]) == [10,20,30])
   -- slice on strings
   . testTrue ".[1:3] str"  ((.[1:3] ["a","b","c","d"]) == ["b","c"])
+  -- bounds and steps past the ends
+  . testTrue ".[5::-1]" ((.[5::-1] [1,2,3]) == [3,2,1])
+  . testTrue ".[:-9:-1]" ((.[:-9:-1] [1,2,3]) == [3,2,1])
+  . testTrue ".[-9:9]" ((.[-9:9] [1,2,3]) == [1,2,3])
+  . testTrue ".[::2] []" ((.[::2] ([] :: [Int])) == [])
+  . testTrue ".[::-2] []" ((.[::-2] ([] :: [Int])) == [])
+  . testTrue ".[3:0:-2]" ((.[3:0:-2] [1,2,3,4,5]) == [4,2])
+  . testTrue ".[1::max]" ((.[1::(9223372036854775807 :: I64)] [1,2,3]) == [2])
+  . testTrue ".[::-max]" ((.[::(-9223372036854775807 :: I64)] [1,2,3]) == [3])
+  . testEqual ".[3] of 3" (match (@try (.[3] [1,2,3])) | (Ok v) = v | (Err _) = (-1 :: I64)) (-1 :: I64)
+  . testEqual ".[-4] of 3" (match (@try (.[-4] [1,2,3])) | (Ok v) = v | (Err _) = (-1 :: I64)) (-1 :: I64)
   )
 
 -------------------------------------------------------------------------------
@@ -644,6 +667,9 @@ testLists =
   . testEqual "sort sorted" (sort [1,2,3]) [1,2,3]
   . testEqual "sort reversed" (sort [3,2,1]) [1,2,3]
   . testEqual "sort str" (sort ["c","a","b"]) ["a","b","c"]
+  . testEqual "sortBy stable by key"
+      (sortBy (\x y -> .0 x < .0 y) [(2,"a"),(1,"b"),(2,"c"),(1,"d"),(2,"e")])
+      [(1,"b"),(1,"d"),(2,"a"),(2,"c"),(2,"e")]
   -- Real is orderable in morloc, so sort must accept it. Rust's f64 is
   -- PartialOrd but not Ord, so a backend that reaches for the language's
   -- total-order trait fails to compile here.
@@ -788,6 +814,8 @@ testNewFunctions =
   . testEqual "unique preserves order" (unique [3,1,2,1,3]) [3,1,2]
   -- groupSort
   . testEqual "groupSort" (groupSort [(1,"a"),(2,"b"),(1,"c")]) [(1,["a","c"]),(2,["b"])]
+  . testEqual "groupSort str key" (groupSort [("b",1),("a",2),("b",3)]) [("a",[2]),("b",[1,3])]
+  . testEqual "groupSort scalars" (groupSort [(2,5),(1,6),(2,7)]) [(1,[6]),(2,[5,7])]
   . testEqual "groupSort empty" (groupSort ([] :: [(Int, Str)])) ([] :: [(Int, [Str])])
   . testEqual "groupSort single" (groupSort [(1,"x")]) [(1,["x"])]
   . testEqual "groupSort multi" (groupSort [(2,"b"),(1,"a"),(2,"c"),(1,"d")]) [(1,["a","d"]),(2,["b","c"])]
