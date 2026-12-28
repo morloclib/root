@@ -1,22 +1,24 @@
-module root.test (rootSuite)
+module root.test (rootSuite, rootSuite64)
 
 import root
 import unittest
 
---' Run the root suite
+--' Run the checks every language passes
 rootSuite ::
-  --' Whether to check the 64-bit values R cannot hold
-  --'
-  --' The I64 minimum and U64 values of 2^63 or more.
-  Bool ->
+  --' Checks to add, or 'id' for none
+  Test ->
   Bool
-rootSuite full64 = suite (runTests full64)
+rootSuite extra = suite (runTests . extra)
+
+--' Run the root suite with the 64-bit values R cannot hold
+rootSuite64 :: Bool
+rootSuite64 = suite (runTests . testBounded64)
 
 -------------------------------------------------------------------------------
 -- Test suite
 
-runTests :: Bool -> Test
-runTests full64 =
+runTests :: Test
+runTests =
   ( group "Deque" testDeque
   . group "Readable" testReadable
   . group "New Functions" testNewFunctions
@@ -35,7 +37,7 @@ runTests full64 =
   . group "RealLike" testRealLike
   . group "Numeric" testNumeric
   . group "Integral" testIntegral
-  . group "Bounded" (testBounded full64)
+  . group "Bounded" testBounded
   . group "Comparisons" testComparisons
   . group "Bools" testBools
   . group "Tuples" testTuples
@@ -255,30 +257,30 @@ testIntegral =
 -------------------------------------------------------------------------------
 -- Bounded and saturating arithmetic
 
-testBounded :: Bool -> Test
-testBounded full64 = testBounded64 full64 . testBoundedPortable
+--' Checks of the 64-bit values that R cannot hold
+--'
+--' The I64 minimum, U64 values of 2^63 or more, and the saturating operations
+--' that name them. A build for R refuses these, so they are not in 'rootSuite'.
+testBounded64 :: Test
+testBounded64 = group "Bounded 64-bit"
+  ( testEqual "I64" ((vmin :: I64), (vmax :: I64)) (-9223372036854775808, 9223372036854775807)
+  . testEqual "U64" ((vmin :: U64), (vmax :: U64)) (0, 18446744073709551615)
+  . testEqual "addSat U64" (addSat (vmax :: U64) 1) 0xFFFFFFFFFFFFFFFF
+  . testEqual "subSat I64" (subSat (vmin :: I64) 1) (-0x7FFFFFFFFFFFFFFF - 1)
+  . testEqual "mulSat I64 under" (mulSat (-3037000500 :: I64) 3037000500) (-0x7FFFFFFFFFFFFFFF - 1)
+  . testEqual "mulSat U64" (mulSat (0x100000000 :: U64) 0x100000000) 0xFFFFFFFFFFFFFFFF
+  . testEqual "negSat I64 min" (negSat (vmin :: I64)) 0x7FFFFFFFFFFFFFFF
+  . testEqual ".[max] U64" (match (@try (.[(18446744073709551615 :: U64)] [1,2,3])) | (Ok v) = v | (Err _) = (-1 :: I64)) (-1 :: I64)
+  . testEqual ".[0:max] U64" (.[0:(18446744073709551615 :: U64)] [1,2,3]) [1,2,3]
+  . testEqual ".[max:] U64" (.[(18446744073709551615 :: U64):] [1,2,3]) ([] :: [Int])
+  . testEqual "addSat I64" (addSat (vmax :: I64) 1) 0x7FFFFFFFFFFFFFFF
+  . testEqual "subSat U64" (subSat (0 :: U64) 1) 0
+  . testEqual "mulSat I64" (mulSat (3037000500 :: I64) 3037000500) 0x7FFFFFFFFFFFFFFF
+  . testEqual "mulSat I64 exact" (mulSat (3037000499 :: I64) 3037000499) 9223372030926249001
+  )
 
-testBounded64 :: Bool -> Test
-testBounded64 full64
-  ? full64 =
-    ( testEqual "I64" ((vmin :: I64), (vmax :: I64)) (-9223372036854775808, 9223372036854775807)
-    . testEqual "U64" ((vmin :: U64), (vmax :: U64)) (0, 18446744073709551615)
-    . testEqual "addSat U64" (addSat (vmax :: U64) 1) 0xFFFFFFFFFFFFFFFF
-    . testEqual "subSat I64" (subSat (vmin :: I64) 1) (-0x7FFFFFFFFFFFFFFF - 1)
-    . testEqual "mulSat I64 under" (mulSat (-3037000500 :: I64) 3037000500) (-0x7FFFFFFFFFFFFFFF - 1)
-    . testEqual "mulSat U64" (mulSat (0x100000000 :: U64) 0x100000000) 0xFFFFFFFFFFFFFFFF
-    . testEqual "negSat I64 min" (negSat (vmin :: I64)) 0x7FFFFFFFFFFFFFFF
-    . testEqual "3 ** 39 I64" ((3 :: I64) ** 39) 4052555153018976267
-    . testEqual "0 ** 2^32 I64" ((0 :: I64) ** 4294967296) 0
-    . testEqual "-1 ** 2^32+1 I64" ((-1 :: I64) ** 4294967297) (-1)
-    . testEqual ".[max] U64" (match (@try (.[(18446744073709551615 :: U64)] [1,2,3])) | (Ok v) = v | (Err _) = (-1 :: I64)) (-1 :: I64)
-    . testEqual ".[0:max] U64" (.[0:(18446744073709551615 :: U64)] [1,2,3]) [1,2,3]
-    . testEqual ".[max:] U64" (.[(18446744073709551615 :: U64):] [1,2,3]) ([] :: [Int])
-    )
-  : id
-
-testBoundedPortable :: Test
-testBoundedPortable =
+testBounded :: Test
+testBounded =
   ( testEqual "Bool" ((vmin :: Bool), (vmax :: Bool)) (False, True)
   . testEqual "I8" ((vmin :: I8), (vmax :: I8)) (-128, 127)
   . testEqual "I16" ((vmin :: I16), (vmax :: I16)) (-32768, 32767)
@@ -295,7 +297,6 @@ testBoundedPortable =
   . testEqual "addSat at the bottom" (addSat (vmin :: I8) vmin) (-128)
   . testEqual "addSat opposite signs" (addSat (vmin :: I8) vmax) (-1)
   . testEqual "addSat U8" (addSat (200 :: U8) 100) 255
-  . testEqual "addSat I64" (addSat (vmax :: I64) 1) 0x7FFFFFFFFFFFFFFF
   . testEqual "subSat" (subSat (100 :: I8) 20) 80
   . testEqual "subSat over the top" (subSat (100 :: I8) (-28)) 127
   . testEqual "subSat under the bottom" (subSat (-100 :: I8) 29) (-128)
@@ -304,7 +305,6 @@ testBoundedPortable =
   . testEqual "subSat min from max" (subSat (vmax :: I8) vmin) 127
   . testEqual "subSat U8 below 0" (subSat (3 :: U8) 5) 0
   . testEqual "subSat U8" (subSat (5 :: U8) 3) 2
-  . testEqual "subSat U64" (subSat (0 :: U64) 1) 0
   . testEqual "mulSat" (mulSat (-12 :: I8) 10) (-120)
   . testEqual "mulSat to the top" (mulSat (-127 :: I8) (-1)) 127
   . testEqual "mulSat to the bottom" (mulSat (-64 :: I8) 2) (-128)
@@ -317,13 +317,14 @@ testBoundedPortable =
   . testEqual "mulSat by 0" (mulSat (vmin :: I8) 0) 0
   . testEqual "mulSat U8" (mulSat (16 :: U8) 16) 255
   . testEqual "mulSat U8 exact" (mulSat (15 :: U8) 17) 255
-  . testEqual "mulSat I64" (mulSat (3037000500 :: I64) 3037000500) 0x7FFFFFFFFFFFFFFF
-  . testEqual "mulSat I64 exact" (mulSat (3037000499 :: I64) 3037000499) 9223372030926249001
   . testEqual "negSat" (negSat (5 :: I8)) (-5)
   . testEqual "negSat max" (negSat (vmax :: I8)) (-127)
   . testEqual "negSat min" (negSat (vmin :: I8)) 127
   . testEqual "negSat U8" (negSat (5 :: U8)) 0
   . testEqual "negSat U8 0" (negSat (0 :: U8)) 0
+  . testEqual "3 ** 39 I64" ((3 :: I64) ** 39) 4052555153018976267
+  . testEqual "0 ** 2^32 I64" ((0 :: I64) ** 4294967296) 0
+  . testEqual "-1 ** 2^32+1 I64" ((-1 :: I64) ** 4294967297) (-1)
   )
 
 -------------------------------------------------------------------------------
@@ -692,6 +693,9 @@ testListOps =
   . testEqual "sortBy asc" (sortBy (\x y -> x < y) [3,1,2]) [1,2,3]
   . testEqual "sortBy empty" (sortBy (\x y -> x < y) ([] :: [Int])) ([] :: [Int])
   . testEqual "sortBy single" (sortBy (\x y -> x < y) [42]) [42]
+  . testEqual "sortBy null first"
+      (sortBy (\x y -> isNull x && not (isNull y)) ([3, Null, 1] :: [?Int]))
+      ([Null, 3, 1] :: [?Int])
   . testEqual "sortBy stable" (sortBy (\x y -> x < y) [1,2,3]) [1,2,3]
   . testEqual "unzip" (unzip [(1,"a"),(2,"b"),(3,"c")]) ([1,2,3],["a","b","c"])
   . testEqual "unzip empty" (unzip ([] :: [(Int,Str)])) (([] :: [Int]), ([] :: [Str]))
